@@ -1,0 +1,84 @@
+version: 1
+
+input:
+  gwas_archive: ../data/gwas_catalog.tar.xz
+  target_traits:
+    - glucose                                  # plain string: name only
+    - name: glycated hemoglobin (HbA1c)        # or name + short expert definition + PMC search term
+      definition: Glycated hemoglobin (HbA1c) level as a measure of long-term blood glucose.
+      search_term: HbA1c OR glycated hemoglobin
+
+# Stage 0 parameters are resolved before any GWAS filtering.
+gwas:
+  p_value_max: 5.0e-8
+  min_distinct_studies_per_rsid: 4
+  study_id_column: STUDY ACCESSION
+  canonicalize_merged_rsids: true
+  multi_variant_policy: exclude
+
+llm:
+  base_url: http://127.0.0.1:30000/v1
+  model: openai/gpt-oss-120b
+  model_revision: null
+  tokenizer: openai/gpt-oss-120b
+  tokenizer_revision: null
+  context_window: 131072
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 900
+  temperature: 1.0            # > 0 so that classification runs can vote independently
+  api_key_env: OPENAI_API_KEY
+  transport_max_attempts: 4
+  transport_backoff_base_seconds: 1.0
+  transport_backoff_max_seconds: 30.0
+  separate_reasoning: true
+  extra_request_body: {}  # e.g. {reasoning_effort: medium} when supported by your SGLang/GPT-OSS setup
+  use_json_schema_response_format: false
+
+  classification:
+    extra_request_body: {}  # stage-specific, merged over llm.extra_request_body
+    batch_size: 32
+    concurrency: 4
+    max_attempts: 3
+    output_token_cap: 4096
+    context_safety_margin: 256
+    replicates: 3                # independent runs per trait (runs 2+ in a reproducible shuffled order)
+    min_votes: 2                 # a (trait, target) label is kept when at least this many runs propose it
+
+  extraction:
+    concurrency: 1
+    max_attempts: 3
+    output_token_cap: 16384
+    minimum_output_tokens: 4096
+    context_safety_margin: 512
+
+ncbi:
+  base_url: https://eutils.ncbi.nlm.nih.gov/entrez/eutils
+  tool: gwas_pmc_extractor
+  email_env: NCBI_EMAIL
+  api_key_env: NCBI_API_KEY
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 120
+  max_attempts: 6
+  backoff_base_seconds: 1.0
+  backoff_max_seconds: 60.0
+  rate_limit_per_second: auto
+  search_result_limit: 30
+  search_page_size: 100
+  concurrency: 8
+  refresh_cached_documents: false
+
+snp_sets:
+  overrides_csv: null
+  max_rsids_per_target_for_evidence: null
+
+annotation:
+  gene_gtf: null            # e.g. ../data/reference/Homo_sapiens.GRCh38.115.gtf.gz
+  flank_bp: 10000
+
+state:
+  work_dir: ../runs
+  cache_dir: ../cache
+  stale_running_after_seconds: 0
+
+export:
+  allow_partial: false

@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.venv/
+runs/
+cache/
+*.egg-info/
+.env
+runs*.zip
+data/reference/*.gtf
+data/reference/*.gtf.gz

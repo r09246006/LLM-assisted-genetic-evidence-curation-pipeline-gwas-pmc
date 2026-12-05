@@ -1,0 +1,122 @@
+# Taiwan "three highs" (三高) educational PoC: hyperlipidemia, hypertension, hyperglycemia.
+#
+# Target definitions are short, expert-authored statements of what each target covers. They are
+# intentionally not include/exclude rule lists: the LLM performs a rapid initial screen against this
+# intent and experts confirm or override it via review/classification_review.csv (-> snp_sets.overrides_csv).
+version: 1
+
+input:
+  gwas_archive: ../data/gwas_catalog.tar.xz          # GWAS Catalog v1.0.2 associations, e115 r2026-02-16
+  target_traits:
+    - name: Hyperlipidemia
+      definition: >-
+        Elevated or abnormal blood lipids: standard lipid-panel measures (total, LDL and HDL cholesterol,
+        triglycerides, non-HDL cholesterol) and diagnosed hyperlipidemia or dyslipidemia.
+      search_term: hyperlipidemia OR dyslipidemia OR cholesterol OR triglycerides
+    - name: Hypertension
+      definition: >-
+        Blood pressure level (systolic or diastolic) and diagnosed hypertension.
+      search_term: hypertension OR blood pressure
+    - name: Hyperglycemia
+      definition: >-
+        Blood glucose control: fasting or post-load glucose, HbA1c, and diagnosed hyperglycemia or
+        type 2 diabetes.
+      search_term: hyperglycemia OR glucose OR HbA1c OR type 2 diabetes
+
+gwas:
+  p_value_max: 5.0e-8
+  min_distinct_studies_per_rsid: 4
+  study_id_column: STUDY ACCESSION
+  canonicalize_merged_rsids: true
+  multi_variant_policy: exclude
+
+llm:
+  base_url: http://127.0.0.1:30000/v1
+  model: openai/gpt-oss-120b
+  model_revision: null          # pin for strict reproduction
+  tokenizer: openai/gpt-oss-120b
+  tokenizer_revision: null
+  context_window: 131072
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 1800
+  temperature: 1.0             # GPT-OSS recommended sampling; results are pinned by the task ledger
+  api_key_env: OPENAI_API_KEY
+  transport_max_attempts: 4
+  transport_backoff_base_seconds: 1.0
+  transport_backoff_max_seconds: 30.0
+  separate_reasoning: true
+  extra_request_body: {}
+  use_json_schema_response_format: false
+
+  classification:
+    batch_size: 32
+    concurrency: 16
+    max_attempts: 10
+    # Pilot run (reasoning_effort=high, cap 10k): 131 attempts ended with no final content because
+    # reasoning used the whole budget. Medium effort + a larger cap leaves room for the JSON answer.
+    output_token_cap: 16384
+    context_safety_margin: 256
+    extra_request_body: {reasoning_effort: medium}
+    # Majority vote: 3 independent runs (run 1 = the original alphabetical run, reused; runs 2-3 in reproducible
+    # shuffled orders, so each trait gets new batch neighbours and position). Labels need >= 2 of 3 votes.
+    replicates: 3
+    min_votes: 2
+
+  extraction:
+    # One article per request. On one 80 GB GPU the SGLang KV cache holds ~147k tokens, i.e. about two
+    # long-article requests at once, so concurrency is memory-bound rather than a free parameter.
+    concurrency: 5
+    max_attempts: 10
+    # Request budget. Changing these never re-runs finished extractions (since 0.3.1). An article longer than
+    # context_window is excluded (extraction/exceeds_context.json); no output budget can make it fit.
+    output_token_cap: 60000
+    minimum_output_tokens: 256
+    context_safety_margin: 512
+    extra_request_body: {reasoning_effort: high}
+
+snp_sets:
+  overrides_csv: null           # e.g. ../review/three_high_expert_decisions.csv after expert review
+  # Output 1 (WGS bucketing) always uses every rsID. Evidence curation can be capped to the N
+  # best-replicated rsIDs per target; check `gwas-pmc report` after `snp-sets` and set this if needed.
+  max_rsids_per_target_for_evidence: 500
+
+annotation:
+  # Download on the workflow server (not committed):
+  #   https://ftp.ensembl.org/pub/release-115/gtf/homo_sapiens/Homo_sapiens.GRCh38.115.gtf.gz
+  gene_gtf: ../data/reference/Homo_sapiens.GRCh38.115.gtf.gz
+  flank_bp: 10000
+  gene_biotypes: null           # all biotypes, consistent with the Catalog's Ensembl mapping
+  intergenic_policy: variant_window
+  bed_chrom_prefix: chr
+
+ncbi:
+  base_url: https://eutils.ncbi.nlm.nih.gov/entrez/eutils
+  tool: gwas_pmc_extractor
+  email_env: NCBI_EMAIL         # name of the env var, never the address itself
+  api_key_env: NCBI_API_KEY     # name of the env var, never the key itself
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 120
+  max_attempts: 6
+  backoff_base_seconds: 1.0
+  backoff_max_seconds: 60.0
+  rate_limit_per_second: auto   # 8/s with an API key, 2.5/s without
+  search_result_limit: 30
+  search_page_size: 100
+  concurrency: 8
+  refresh_cached_documents: false
+  max_unavailable_document_fraction: 0.01   # 3 of 22,068 records were unavailable in the first run
+
+# Which retrieved articles go to LLM extraction (the expensive step). Candidates are the hits of
+# '<search_term> AND rsID' whose parsed text mentions the rsID; the caps below limit how many are extracted.
+# Size it with `gwas-pmc plan` before `extract`; widening the scope later reuses every finished extraction.
+evidence:
+  max_articles_per_pair: 5       # newest PMCID first
+  max_tasks: 10000                # extract refuses to start above this; raise it deliberately
+
+state:
+  work_dir: ../runs/three_high
+  cache_dir: ../cache
+  stale_running_after_seconds: 0
+
+export:
+  allow_partial: false

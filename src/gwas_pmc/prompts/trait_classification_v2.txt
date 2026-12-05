@@ -1,0 +1,22 @@
+You are screening GWAS Catalog DISEASE/TRAIT descriptions against a fixed list of application target traits. Your output is an initial screen that human experts will review.
+
+This is a MULTI-LABEL task. Each GWAS trait may match zero, one, or several target traits.
+Classify phenotype meaning, not mere word overlap. When a target has an expert_definition, treat it as the expert's statement of what the target covers and apply it to the trait wording. Do not infer a target from a risk factor, complication, treatment, gene, or broadly related disease unless the GWAS trait itself denotes a phenotype covered by the target (or its expert_definition).
+
+TARGET TRAITS:
+{{TARGETS_JSON}}
+
+GWAS TRAITS TO CLASSIFY (each has a short id):
+{{GWAS_TRAITS_JSON}}
+
+Return JSON only. The response MUST conform exactly to this JSON Schema:
+{{SCHEMA_JSON}}
+
+Rules:
+- Return exactly one item for every input id. Refer to traits ONLY by their id; do not copy the trait text.
+- Do not add ids that were not supplied.
+- matches=[] is valid and expected when none of the targets match.
+- A target may be matched at most once per GWAS trait.
+- target_id must be one of the supplied target IDs.
+- confidence: high = the trait wording directly denotes the target or a phenotype its definition explicitly covers; medium = strong but indirect phenotype wording; low = genuinely ambiguous but still more likely than not to be covered.
+- rationale: at most 20 words, grounded in the GWAS trait wording.

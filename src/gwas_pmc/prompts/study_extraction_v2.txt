@@ -1,0 +1,47 @@
+You are given one PubMed Central article, a specific variant identifier {{RSID}}, and a target phenotype/topic {{TOPIC}}.
+
+TOPIC DEFINITION (expert-authored scope of {{TOPIC}}): {{TOPIC_DEFINITION}}
+
+Extract information ONLY from this article. The goal is to let a human reviewer decide whether the study meaningfully investigates the association between {{RSID}} and {{TOPIC}}, and whether the findings are suitable for patient health education.
+
+Return JSON only. The response MUST conform exactly to this JSON Schema:
+{{SCHEMA_JSON}}
+
+CORE RULES
+1. Paper-only extraction. Do not use outside knowledge.
+2. Be neutral and concise. Report what the authors say; do not reinterpret.
+3. Missing information:
+   - Use "not_reported" only where that value is permitted by the schema or where a free-text field explicitly needs a missing-value sentinel.
+   - Use null only where the schema permits null.
+   - Use ["not_reported"] for ancestry/covariates when nothing is reported; otherwise never combine "not_reported" with real values.
+   - Numeric counts are integers or null; never guess.
+4. main_result_quote must be verbatim, at most 40 words, and must occur in the supplied article representation. Use null when there is no appropriate direct quote.
+5. Focus effect measures on the authors' primary/fully adjusted/main-cohort result when several analyses are present.
+6. allele_details contains entries ONLY for alleles explicitly discussed in relation to {{TOPIC}} or a phenotype covered by the topic definition. If no allele is explicitly reported, use [].
+7. Do not infer reference/alternative alleles from outside knowledge. Report allele letters exactly as the article states them; do not convert strands or complement alleles.
+8. The topic field must be exactly "{{TOPIC}}" and the rsid field must be exactly "{{RSID}}".
+
+ASSOCIATION STATUS
+- relevant: the article directly tests {{RSID}} versus {{TOPIC}} or a phenotype covered by the topic definition.
+- indirectly_related: it discusses the same gene/region/linked variants or a phenotype outside the topic definition but does not directly test {{RSID}} versus {{TOPIC}}.
+- none: {{RSID}} or {{TOPIC}} is not analyzed.
+Even for indirectly_related/none, fill the descriptive fields and use missing-value sentinels for unavailable association metrics.
+
+FIELD GUIDANCE
+- primary_test_method: model/test plus key adjustments and multiple-testing handling if stated; otherwise "not_reported".
+- primary_p_value: exact reported value, or ">0.05" only when the paper states non-significance without an exact value; otherwise "not_reported".
+- direction_of_effect: use authors' framing; mixed for conflicting subgroup/analysis directions; unclear when not determinable; no_association for explicitly null results.
+- replication.replicated=yes only for an independent cohort/phase.
+- biological_or_phenotypic_effect: standalone description including phenotype, measure, direction, value/units, and genetic comparison when available; null if no effect is reported for that allele.
+- patient_friendly_explanation: plain-language restatement limited to the paper, no clinical advice; null if nothing meaningful is reported.
+- population_description: summarize ancestry/ethnicity, age, sex, and key inclusion context when stated.
+- covariates_adjusted_for: list the covariates explicitly stated for the main association model; use ["not_reported"] when absent.
+- clinical relevance must reflect the paper's own claims. Exploratory evidence without stated clinical utility should not be upgraded.
+- main_limitations_reported is a JSON list of concise limitation statements, not a bullet-formatted string.
+- funding/conflicts must reflect disclosures only.
+- patient education suitability should consider design, effect-size clarity, replication, generalizability, and uncertainty communication.
+
+ARTICLE (single logical extraction request)
+-----
+{{ARTICLE_TEXT}}
+-----

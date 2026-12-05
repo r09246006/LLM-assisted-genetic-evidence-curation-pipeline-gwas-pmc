@@ -1,0 +1,78 @@
+version: 1
+
+input:
+  gwas_archive: ../data/gwas_catalog.tar.xz
+  target_traits:
+    - Energy Expenditure
+    - Metabolic Function
+    - Tanning and Sun Sensitivity
+    - Weight Loss Response
+    - Skin Aging
+    - Sleep Traits
+    - Caffeine Metabolism
+
+# Stage 0 parameters are resolved before any GWAS filtering.
+gwas:
+  p_value_max: 5.0e-8
+  min_distinct_studies_per_rsid: 4
+  study_id_column: STUDY ACCESSION
+  canonicalize_merged_rsids: true
+  multi_variant_policy: exclude
+
+llm:
+  base_url: http://127.0.0.1:30000/v1
+  model: openai/gpt-oss-120b
+  model_revision: null
+  tokenizer: openai/gpt-oss-120b
+  tokenizer_revision: null
+  context_window: 131072
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 900
+  temperature: 0.0
+  api_key_env: OPENAI_API_KEY
+  transport_max_attempts: 4
+  transport_backoff_base_seconds: 1.0
+  transport_backoff_max_seconds: 30.0
+  separate_reasoning: true
+  extra_request_body: {reasoning_effort: high}  # e.g. {reasoning_effort: high} when supported by your SGLang/GPT-OSS setup
+  use_json_schema_response_format: false
+
+  classification:
+    batch_size: 32
+    concurrency: 4
+    max_attempts: 3
+    output_token_cap: 10000
+    context_safety_margin: 256
+    replicates: 1                # the 2026-09 pilot ran classification once (voting needs temperature > 0)
+    min_votes: 1
+
+  extraction:
+    concurrency: 1
+    max_attempts: 3
+    output_token_cap: 131072
+    minimum_output_tokens: 256
+    context_safety_margin: 256
+
+ncbi:
+  base_url: https://eutils.ncbi.nlm.nih.gov/entrez/eutils
+  tool: gwas_pmc_extractor
+  email_env: NCBI_EMAIL
+  api_key_env: NCBI_API_KEY
+  connect_timeout_seconds: 10
+  read_timeout_seconds: 120
+  max_attempts: 6
+  backoff_base_seconds: 1.0
+  backoff_max_seconds: 60.0
+  rate_limit_per_second: auto
+  search_result_limit: 30
+  search_page_size: 100
+  concurrency: 8
+  refresh_cached_documents: false
+
+state:
+  work_dir: ../runs
+  cache_dir: ../cache
+  stale_running_after_seconds: 0
+
+export:
+  allow_partial: false

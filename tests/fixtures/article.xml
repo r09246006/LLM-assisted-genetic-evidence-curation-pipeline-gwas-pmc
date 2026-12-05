@@ -1,0 +1,29 @@
+<pmc-articleset>
+  <article>
+    <front>
+      <journal-meta><journal-title-group><journal-title>Example Journal</journal-title></journal-title-group></journal-meta>
+      <article-meta>
+        <article-id pub-id-type="pmc">PMC123</article-id>
+        <article-id pub-id-type="pmid">456</article-id>
+        <title-group><article-title>Example rs123 study</article-title></title-group>
+        <pub-date pub-type="epub"><year>2025</year></pub-date>
+        <abstract><p>We studied rs123 and glucose.</p></abstract>
+        <funding-group><funding-statement>Supported by Public Fund.</funding-statement></funding-group>
+        <author-notes><fn fn-type="conflict"><p>No conflicts declared.</p></fn></author-notes>
+      </article-meta>
+    </front>
+    <body>
+      <sec><title>Results</title>
+        <p>The A allele of rs123 was associated with higher glucose.</p>
+        <table-wrap><label>Table 1</label><caption><p>Main association</p></caption>
+          <table><tbody><tr><th>Allele</th><th>Beta</th></tr><tr><td>A</td><td>0.2</td></tr></tbody></table>
+        </table-wrap>
+        <fig><label>Figure 1</label><caption><p>Association plot.</p></caption></fig>
+      </sec>
+    </body>
+    <back>
+      <ack><p>We thank participants.</p></ack>
+      <ref-list><ref><mixed-citation>Reference says rs999 glucose.</mixed-citation></ref></ref-list>
+    </back>
+  </article>
+</pmc-articleset>
